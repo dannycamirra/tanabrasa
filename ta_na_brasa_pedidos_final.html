@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tá Ná Brasa - Pedidos</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #fdf8f6;
+      margin: 0;
+      padding: 1rem;
+      color: #333;
+    }
+    h1 {
+      text-align: center;
+      color: #7a1f1f;
+      margin-bottom: 1rem;
+    }
+    .products {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    .product-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #a94442;
+      color: white;
+      padding: 0.6rem 0.8rem;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, background-color 0.3s;
+      min-width: 140px;
+    }
+    .product-btn:hover {
+      transform: scale(1.05);
+      background-color: #922d2d;
+    }
+    .icon {
+      margin-right: 0.5rem;
+    }
+    .quantity-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .quantity-controls button {
+      background-color: white;
+      color: #7a1f1f;
+      border: 1px solid #7a1f1f;
+      font-weight: bold;
+      border-radius: 4px;
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 0.6rem;
+      margin-top: 0.5rem;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 1rem;
+    }
+    button.submit {
+      background-color: #7a1f1f;
+      color: white;
+      font-weight: bold;
+      width: 100%;
+      padding: 1rem;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      margin-top: 1rem;
+    }
+    .pedido {
+      background-color: #fff;
+      padding: 1rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      margin-top: 1rem;
+      animation: fadeIn 0.3s ease-out;
+      position: relative;
+    }
+    .pedido.atendido {
+      background-color: #e0e0e0;
+    }
+    .pedido .delete-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      border: none;
+      background: none;
+      color: #900;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .circle-download {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #7a1f1f;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <h1>Tá Ná Brasa - Pedidos</h1>
+  <div class="products" id="productos"></div>
+  <input type="text" id="cliente" placeholder="Nombre del cliente" />
+  <textarea id="notas" rows="2" placeholder="Notas (opcional)"></textarea>
+  <button class="submit" onclick="enviarPedido()">Enviar Pedido</button>
+  <div class="pedidos" id="listaPedidos"></div>
+  <div class="circle-download" onclick="pedirPassword()">⬤</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    const productos = [
+      { nombre: "Pincho Mixto", precio: 5, clase: "🍢" },
+      { nombre: "Combo Pincho Mixto", precio: 5, clase: "🍢" },
+      { nombre: "Pincho Chicharrón", precio: 5, clase: "🍢" },
+      { nombre: "Combo Pincho Chicharrón", precio: 6, clase: "🍢" },
+      { nombre: "Choripán", precio: 6, clase: "🌭" },
+      { nombre: "Combo Choripán", precio: 7, clase: "🌭" },
+      { nombre: "Pepito Pollo", precio: 6, clase: "🥖" },
+      { nombre: "Combo Pepito Pollo", precio: 7, clase: "🥖" },
+      { nombre: "Pepito Carne", precio: 6, clase: "🥩" },
+      { nombre: "Combo Pepito Carne", precio: 7, clase: "🥩" },
+      { nombre: "Pepito Mixto", precio: 6, clase: "🥪" },
+      { nombre: "Combo Pepito Mixto", precio: 7, clase: "🥪" },
+      { nombre: "Parrilla", precio: 10, clase: "🍽️" },
+      { nombre: "Combo Parrilla", precio: 11, clase: "🍽️" },
+      { nombre: "Papelon", precio: 3, clase: "🥤" }
+    ];
+
+    const contador = {};
+
+    const contenedor = document.getElementById("productos");
+    productos.forEach(p => {
+      contador[p.nombre] = 0;
+
+      const btn = document.createElement("div");
+      btn.className = "product-btn";
+
+      const icon = document.createElement("span");
+      icon.className = "icon";
+      icon.textContent = p.clase;
+
+      const label = document.createElement("span");
+      label.textContent = `${p.nombre}`;
+
+      const controls = document.createElement("div");
+      controls.className = "quantity-controls";
+      const menos = document.createElement("button");
+      menos.textContent = "-";
+      menos.onclick = (e) => {
+        e.stopPropagation();
+        if (contador[p.nombre] > 0) contador[p.nombre]--;
+        actualizarBoton();
+      };
+      const mas = document.createElement("button");
+      mas.textContent = "+";
+      mas.onclick = (e) => {
+        e.stopPropagation();
+        contador[p.nombre]++;
+        actualizarBoton();
+      };
+      controls.appendChild(menos);
+      controls.appendChild(mas);
+
+      btn.appendChild(icon);
+      btn.appendChild(label);
+      btn.appendChild(controls);
+      actualizarBoton();
+
+      function actualizarBoton() {
+        label.textContent = `${p.nombre} ${contador[p.nombre] > 0 ? 'x' + contador[p.nombre] : ''}`;
+      }
+
+      contenedor.appendChild(btn);
+    });
+
+    function enviarPedido() {
+      const cliente = document.getElementById("cliente").value;
+      const notas = document.getElementById("notas").value;
+      const hora = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const productosSeleccionados = [];
+      let total = 0;
+      for (let producto in contador) {
+        if (contador[producto] > 0) {
+          const precioUnitario = productos.find(p => p.nombre === producto).precio;
+          productosSeleccionados.push(`${contador[producto]} ${producto}`);
+          total += precioUnitario * contador[producto];
+        }
+      }
+      if (productosSeleccionados.length === 0) return;
+
+      const div = document.createElement("div");
+      div.className = "pedido";
+      div.innerHTML = `
+        <button class="delete-btn" onclick="this.parentElement.remove()">❌</button>
+        <div><strong>🕒 ${hora}</strong> - ${cliente}</div>
+        <div>${productosSeleccionados.join("<br>")}</div>
+        <div><strong>Total:</strong> €${total}</div>
+        ${notas ? `<div><em>${notas}</em></div>` : ''}`;
+
+      div.ondblclick = () => {
+        div.classList.toggle("atendido");
+        div.remove();
+        document.getElementById("listaPedidos").appendChild(div);
+      };
+
+      document.getElementById("listaPedidos").prepend(div);
+
+      document.getElementById("cliente").value = "";
+      document.getElementById("notas").value = "";
+      Object.keys(contador).forEach(key => contador[key] = 0);
+      document.querySelectorAll(".product-btn span:nth-child(2)").forEach((label, i) => {
+        label.textContent = productos[i].nombre;
+      });
+    }
+
+    function pedirPassword() {
+      const pass = prompt("Ingresa la contraseña:");
+      if (pass === "Marina10062022") descargarPedidos();
+    }
+
+    function descargarPedidos() {
+      const pedidos = document.querySelectorAll(".pedido");
+      const data = [["Hora", "Cliente", "Productos", "Total", "Notas"]];
+      pedidos.forEach(div => {
+        const hora = div.querySelector("strong").innerText.replace('🕒 ', '').trim();
+        const cliente = div.innerText.split("-")[1]?.split("\n")[0].trim() || "";
+        const detalles = div.querySelectorAll("div");
+        const productos = detalles[1]?.innerText || "";
+        const total = detalles[2]?.innerText.replace("Total:", "").trim() || "";
+        const notas = detalles[3]?.innerText || "";
+        data.push([hora, cliente, productos, total, notas]);
+      });
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, "Pedidos");
+      XLSX.writeFile(wb, "pedidos_tanabrasa.xlsx");
+    }
+  </script>
+</body>
+</html>
